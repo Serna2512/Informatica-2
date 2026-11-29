@@ -56,10 +56,91 @@ MainWindow::MainWindow(QWidget *parent)
 
     //Agregar cancha a la escena
     QGraphicsPixmapItem* fondo = escena->addPixmap(imagenCancha);
+    fondo->setZValue(-2);
 
     //Ajustar la cancha al tamaño de la escena
     fondo->setPos(0, 0);
     fondo->setScale(1.0);
+
+    // Bandera de Colombia en el césped
+    banderaAmarilla = escena->addRect(
+        QRectF(0, 0, 45, 15),
+        Qt::NoPen,
+        QBrush(QColor(252, 209, 22))
+        );
+    banderaAmarilla->setPos(110, 300);
+    banderaAmarilla->setZValue(-1);
+
+    banderaAzul = escena->addRect(
+        QRectF(0, 0, 45, 7.5),
+        Qt::NoPen,
+        QBrush(QColor(0, 56, 147))
+        );
+    banderaAzul->setPos(110, 315);
+    banderaAzul->setZValue(-1);
+
+    banderaRoja = escena->addRect(
+        QRectF(0, 0, 45, 7.5),
+        Qt::NoPen,
+        QBrush(QColor(206, 17, 38))
+        );
+    banderaRoja->setPos(110, 322.5);
+    banderaRoja->setZValue(-1);
+
+    // Fondo del marcador
+    fondoHUD = escena->addRect(
+        QRectF(15, 5, 300, 50),
+        QPen(QColor(80, 190, 120), 2),
+        QBrush(QColor(10, 25, 35, 220))
+        );
+
+    fondoHUD->setZValue(10);
+
+    // Texto del tiempo
+    textoTiempo = escena->addText("TIEMPO: 120");
+    textoTiempo->setDefaultTextColor(Qt::white);
+    textoTiempo->setFont(QFont("Arial", 12, QFont::Bold));
+    textoTiempo->setPos(30, 10);
+    textoTiempo->setZValue(11);
+
+    // Texto de los goles
+    textoGoles = escena->addText("GOLES: 0");
+    textoGoles->setDefaultTextColor(QColor(120, 255, 150));
+    textoGoles->setFont(QFont("Arial", 12, QFont::Bold));
+    textoGoles->setPos(175, 10);
+    textoGoles->setZValue(11);
+
+    // Fondo de la barra de vida
+    fondoVida = escena->addRect(
+        QRectF(0, 0, 110, 14),
+        QPen(Qt::white, 1),
+        QBrush(QColor(50, 50, 50))
+        );
+    fondoVida->setPos(30, 52);
+    fondoVida->setZValue(12);
+
+    // Barra de vida
+    barraVida = escena->addRect(
+        QRectF(0, 0, 110, 14),
+        Qt::NoPen,
+        QBrush(QColor(50, 220, 80))
+        );
+    barraVida->setPos(30, 52);
+    barraVida->setZValue(13);
+
+    // Texto de vida
+    textoVida = escena->addText("VIDA: 100");
+    textoVida->setDefaultTextColor(Qt::white);
+    textoVida->setFont(QFont("Arial", 10, QFont::Bold));
+
+    // Barra de vida gris
+    fondoVida->setPos(30, 32);
+
+    // Barra de vida verde
+    barraVida->setPos(30, 32);
+
+    textoVida->setPos(150, 30);
+    textoVida->setZValue(13);
 
     spritesRival[0] = QPixmap("imagenes_PF_info2/martillo1.png");
     spritesRival[1] = QPixmap("imagenes_PF_info2/martillo2.png");
@@ -89,15 +170,7 @@ MainWindow::MainWindow(QWidget *parent)
     spritesPotenciador[2] = QPixmap("imagenes_PF_info2/potenciador3.png").scaled(
         32, 32, Qt::KeepAspectRatio, Qt::SmoothTransformation);
 
-    qDebug() << "Sprite potenciador nulo:" << spritesPotenciador[0].isNull();
-
-    qDebug() << "Antes de crear imagen del potenciador";
-
     generarPotenciadores();
-
-    qDebug() << "Imagenes de potenciadores:"
-             << imagenesPotenciadores.size();
-
 
     // Crear imagen del rival en el origen
     imagenRival = escena->addPixmap(spritesRival[0]);
@@ -110,15 +183,9 @@ MainWindow::MainWindow(QWidget *parent)
 
     imagenRival->setZValue(2);
 
-    qDebug() << "6. Antes de generar obstáculos";
-
     //generar aleatoriamente los obstaculos
     generarObstaculos();
 
-    qDebug() << "7. Obstáculos generados";
-
-
-    // Crear imágenes de los dos lanzadores
     // Crear imágenes de los dos lanzadores
     for (unsigned int i = 0; i < rivalesLanzadores->size(); i++) {
 
@@ -190,11 +257,7 @@ MainWindow::MainWindow(QWidget *parent)
 
     reloj.start();
 
-    qDebug() << "8. Antes de iniciar temporizador";
     temporizador->start(16);
-
-    qDebug() << "9. Temporizador iniciado";
-
 }
 
 MainWindow::~MainWindow()
@@ -283,17 +346,65 @@ void MainWindow::comprobarRecuperacionPelota(){
 void MainWindow::actualizarJuego(float dt)
 {
 
-    qDebug() << "Entrando a actualizarJuego";
-    if (nivelCompletado){
-        qDebug() << "El nivel ya estaba completado";
-        return;}
+    // Evitar actualizar un nivel que ya terminó
+    if (nivelCompletado)
+        return;
+    // Actualizar el tiempo del nivel
+    nivelConduccion->actualizar(dt);
 
-    qDebug() << "1. Antes de actualizar Rigby";
+    // Actualizar el HUD
+    textoTiempo->setPlainText(
+        QString("TIEMPO: %1")
+            .arg(static_cast<int>(nivelConduccion->getTiempoRestante()))
+        );
 
-        rigby->actualizar(dt);//verificar si rigby tiene efectos temporales
-        //qDebug() << "Velocidad rigby: "<<rigby->getVelocidad();
+    textoGoles->setPlainText(
+        QString("GOLES: %1").arg(nivelConduccion->getGoles())
+        );
 
-        qDebug() << "2. Rigby actualizado";
+    // Actualizar barra de vida
+    float porcentajeVida =
+        static_cast<float>(rigby->getVida()) /
+        rigby->getVidaMaxima();
+
+    if (porcentajeVida < 0.0)
+        porcentajeVida = 0.0;
+
+    if (porcentajeVida > 1.0)
+        porcentajeVida = 1.0;
+
+    barraVida->setRect(
+        0, 0, 110 * porcentajeVida, 14
+        );
+
+    // Actualizar texto de vida
+    textoVida->setPlainText(
+        QString("VIDA: %1").arg(rigby->getVida())
+        );
+
+    //Comprobar si terminó el tiempo
+    if (!nivelConduccion->getActivo()) {
+        nivelCompletado = true;
+        temporizador->stop();
+
+        QString resultado;
+
+        if (nivelConduccion->getGoles() >= 4)
+            resultado = "¡Colombia ganó!";
+        else
+            resultado = "Colombia no consiguió marcar goles suficientes";
+
+        QMessageBox::information(
+            this,
+            "Fin del partido",
+            QString("¡Se acabó el tiempo!\n\nGoles: %1\n\n%2")
+                .arg(nivelConduccion->getGoles())
+                .arg(resultado)
+            );
+        return;
+    }
+
+    rigby->actualizar(dt);//verificar si rigby tiene efectos temporales
 
     //se calcula un vector con la direccion, ej: (0,1) sería hacía abajo por las coordenadas y, (0,-1) sería en -y, o sea, hacía arriba
 
@@ -543,7 +654,8 @@ void MainWindow::actualizarJuego(float dt)
         bool eliminar = false;
 
         // Comprobar impacto contra Rigby
-        if (imagenesProyectiles[i]->collidesWithItem(imagenRigby)) {
+        if (imagenesProyectiles[i]->collidesWithItem(imagenRigby) &&
+            rigby->getVida() > 0) {
 
             (*proyectiles)[i]->impactar(rigby);
 
@@ -615,6 +727,26 @@ void MainWindow::actualizarJuego(float dt)
     comprobarColisionHueco();
 
     comprobarColisionPotenciador();
+
+    // Comprobar si Rigby perdió toda su vida
+    if (rigby->getVida() <= 0) {
+
+        nivelCompletado = true;
+        temporizador->stop();
+
+        textoVida->setPlainText("VIDA: 0");
+
+        barraVida->setRect(0, 0, 0, 14);
+
+        QMessageBox::information(
+            this,
+            "Fin del partido",
+            "¡Rigby se quedó sin vida!\n\n"
+            "Colombia no pudo completar el partido"
+            );
+
+        return;
+    }
 
     //Controlar la reaparición de potenciadores
     if (potenciadores->empty()) {
@@ -688,12 +820,7 @@ void MainWindow::actualizarJuego(float dt)
         // Pausar mientras aparece el mensaje
         temporizador->stop();
 
-        QMessageBox::information(
-            this,
-            "¡GOOOL!",
-            QString("¡Gol de Colombia!\nGoles marcados: %1")
-                .arg(nivelConduccion->getGoles())
-            );
+        //agreggar una animacion como de cosas en el arco
 
         reloj.restart();
         temporizador->start(16);

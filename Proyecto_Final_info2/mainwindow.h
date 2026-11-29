@@ -13,6 +13,9 @@ using namespace std;
 #include <QKeyEvent>
 #include <QTimer>
 #include <QElapsedTimer>
+#include <QGraphicsTextItem>
+#include <QGraphicsRectItem>
+#include <QFont>
 
 #include <vector>
 #include <memory>
@@ -43,6 +46,15 @@ public:
     ~MainWindow() override;
 
 private:
+
+    QGraphicsRectItem* banderaAmarilla;
+    QGraphicsRectItem* banderaAzul;
+    QGraphicsRectItem* banderaRoja;
+
+    //visualiza vida de rigby
+    QGraphicsRectItem* fondoVida;
+    QGraphicsRectItem* barraVida;
+    QGraphicsTextItem* textoVida;
 
     // Juego es propietario del nivel
     unique_ptr<Juego> juego;
@@ -157,6 +169,11 @@ private:
 
     void comprobarColisionZonaLodosa();
     void comprobarColisionHueco();
+
+    // Información del partido
+    QGraphicsTextItem* textoTiempo;
+    QGraphicsTextItem* textoGoles;
+    QGraphicsRectItem* fondoHUD;
 
 
 protected:

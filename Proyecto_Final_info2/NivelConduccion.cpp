@@ -13,10 +13,9 @@
 
 NivelConduccion::NivelConduccion()
     : dificultad(Dificultad::FACIL),
-    tiempoRestante(0.0)
+    tiempoRestante(120.0)
 {
 
-    qDebug() << "Inicio constructor NivelConduccion";
     // Crear a Rigby
     rigby = unique_ptr<Rigby>(
         new Rigby(100, 300, 100, 120)
@@ -35,7 +34,7 @@ NivelConduccion::NivelConduccion()
             rigby->getX() + 250,
             rigby->getY(),
             65,
-            5,
+            3,
             rigby.get()
             )
         );
@@ -57,7 +56,6 @@ NivelConduccion::NivelConduccion()
     generarObstaculos();
     generarPotenciadores();
 
-     qDebug() << "Fin constructor NivelConduccion";
 }
 
 
@@ -69,7 +67,18 @@ NivelConduccion::~NivelConduccion()
 
 void NivelConduccion::actualizar(float dt)
 {
-    // Implementaremos aquí la actualización del nivel
+    // No actualizar si el nivel ya terminó
+    if (!getActivo())
+        return;
+
+    // Descontar el tiempo transcurrido
+    tiempoRestante -= dt;
+
+    // Evitar que el tiempo sea negativo
+    if (tiempoRestante <= 0.0) {
+        tiempoRestante = 0.0;
+        finalizar();
+    }
 }
 
 void NivelConduccion::finalizar()
@@ -371,3 +380,14 @@ unsigned short int NivelConduccion::getGoles() const
     return goles;
 }
 
+//setters
+
+void NivelConduccion::setDificultad(Dificultad dificultad)
+{
+    this->dificultad = dificultad;
+}
+
+void NivelConduccion::setTiempoRestante(float tiempoRestante)
+{
+    this->tiempoRestante = tiempoRestante;
+}

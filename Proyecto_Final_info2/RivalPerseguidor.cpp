@@ -11,7 +11,9 @@ RivalPerseguidor::RivalPerseguidor(float x, float y, float velocidad, unsigned s
     objetivo(objetivo),
     distanciaAnterior(0.0),
     cantidadColisiones(0),
-    intentosEsquivar(0)
+    intentosEsquivar(0),
+    tiempoEntreAtaques(2.0),
+    tiempoUltimoAtaque(0.0)
 {
 }
 
@@ -177,16 +179,9 @@ void RivalPerseguidor::actualizar(float dt)
         35
         );
 
-    if (rectRival.intersects(rectRigby))
-    {
-        // Si hay contacto, intentar rodear a Rigby
-        bloquearCamino(dt, distanciaActual);
-    }
-    else
-    {
-        // Si no hay contacto, perseguirlo normalmente
-        perseguir(dt, distanciaActual);
-    }
+    // Si no hay contacto, perseguirlo normalmente
+    perseguir(dt, distanciaActual);
+
 
     // Limitar movimiento a la cancha
     if (getX() < 0.0)
