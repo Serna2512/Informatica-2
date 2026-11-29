@@ -118,6 +118,18 @@ void Pelota::desprender(float velocidadX, float velocidadY)
     estado = EstadoPelota::EN_MOVIMIENTO;
 }
 
+void Pelota::reiniciarEn(float x, float y)
+{
+    this->x = x;
+    this->y = y;
+
+    velocidadX = 0.0;
+    velocidadY = 0.0;
+
+    portador = nullptr;
+    estado = EstadoPelota::LIBRE;
+}
+
 
 // Getters
 

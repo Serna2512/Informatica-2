@@ -12,6 +12,7 @@
 #include <QPen>
 #include <memory>
 #include <QRandomGenerator>
+#include "NivelConduccion.h"
 
 
 
@@ -21,43 +22,44 @@ MainWindow::MainWindow(QWidget *parent)
 {
     ui->setupUi(this);
 
-    // Crear el nivel, que será propietario de los objetos lógicos, crear a rigby
-    nivelConduccion = unique_ptr<NivelConduccion>(new NivelConduccion());
+    // Crear el juego
+    juego = unique_ptr<Juego>(new Juego());
+
+    // Crear e iniciar el nivel de conducción
+    juego->iniciarNivelConduccion();
+
+    // Obtener el nivel actual
+    nivelConduccion = juego->getNivelConduccion();
 
     // Obtener acceso a Rigby y a los obstáculos del nivel
     rigby = nivelConduccion->getRigby();
 
     zonasLodosas = &nivelConduccion->getZonasLodosas();
     huecos = &nivelConduccion->getHuecos();
+    potenciadores = &nivelConduccion->getPotenciadores();
 
-    // Crear rival lógico
-    rivalPerseguidor = unique_ptr<RivalPerseguidor>(
-        new RivalPerseguidor(
-            rigby->getX() + 250,
-            rigby->getY(),
-            65,
-            5,
-            rigby
-            )
-        );
+    dentroZonasLodosas = &nivelConduccion->getDentroZonasLodosas();
+    dentroHuecos = &nivelConduccion->getDentroHuecos();
 
-    // Crear rival lanzador superior
-    rivalesLanzadores.push_back(
-        unique_ptr<RivalLanzador>(
-            new RivalLanzador(342, 20, 0.0, 10, 2.0, 180.0)
-            )
-        );
+    rivalPerseguidor = nivelConduccion->getRivalPerseguidor();
+    rivalesLanzadores = &nivelConduccion->getRivalesLanzadores();
+    proyectiles = &nivelConduccion->getProyectiles();
 
-    // Crear rival lanzador inferior
-    rivalesLanzadores.push_back(
-        unique_ptr<RivalLanzador>(
-            new RivalLanzador(342, 480, 0.0, 10, 2.0, 180.0)
-            )
-        );
+    pelota = nivelConduccion->getPelota();
 
     // Crear escena
     escena = new QGraphicsScene(this);
     ui->graphicsView->setScene(escena);
+
+    //Cargar imagen de la cancha
+    QPixmap imagenCancha("imagenes_PF_info2/cancha_futbol.png");
+
+    //Agregar cancha a la escena
+    QGraphicsPixmapItem* fondo = escena->addPixmap(imagenCancha);
+
+    //Ajustar la cancha al tamaño de la escena
+    fondo->setPos(0, 0);
+    fondo->setScale(1.0);
 
     spritesRival[0] = QPixmap("imagenes_PF_info2/martillo1.png");
     spritesRival[1] = QPixmap("imagenes_PF_info2/martillo2.png");
@@ -87,6 +89,15 @@ MainWindow::MainWindow(QWidget *parent)
     spritesPotenciador[2] = QPixmap("imagenes_PF_info2/potenciador3.png").scaled(
         32, 32, Qt::KeepAspectRatio, Qt::SmoothTransformation);
 
+    qDebug() << "Sprite potenciador nulo:" << spritesPotenciador[0].isNull();
+
+    qDebug() << "Antes de crear imagen del potenciador";
+
+    generarPotenciadores();
+
+    qDebug() << "Imagenes de potenciadores:"
+             << imagenesPotenciadores.size();
+
 
     // Crear imagen del rival en el origen
     imagenRival = escena->addPixmap(spritesRival[0]);
@@ -99,28 +110,17 @@ MainWindow::MainWindow(QWidget *parent)
 
     imagenRival->setZValue(2);
 
-    pelota = unique_ptr<Pelota>(new Pelota(0, 0, 8));
-    pelota->transportarPor(rigby); //get() obtiene el puntero actual a Rigby
-
-    //Cargar imagen de la cancha
-    QPixmap imagenCancha("imagenes_PF_info2/cancha_futbol.png");
-
-    //Agregar cancha a la escena
-    QGraphicsPixmapItem* fondo = escena->addPixmap(imagenCancha);
-
-    //Ajustar la cancha al tamaño de la escena
-    fondo->setPos(0, 0);
-    fondo->setScale(1.0);
+    qDebug() << "6. Antes de generar obstáculos";
 
     //generar aleatoriamente los obstaculos
     generarObstaculos();
 
-    //generar aleatoriamente los potenciadores
-    generarPotenciadores();
+    qDebug() << "7. Obstáculos generados";
 
 
     // Crear imágenes de los dos lanzadores
-    for (unsigned int i = 0; i < rivalesLanzadores.size(); i++) {
+    // Crear imágenes de los dos lanzadores
+    for (unsigned int i = 0; i < rivalesLanzadores->size(); i++) {
 
         int indiceSprite = (i == 0) ? 0 : 2;
 
@@ -128,8 +128,8 @@ MainWindow::MainWindow(QWidget *parent)
             escena->addPixmap(spritesLanzador[indiceSprite]);
 
         imagen->setPos(
-            rivalesLanzadores[i]->getX(),
-            rivalesLanzadores[i]->getY()
+            (*rivalesLanzadores)[i]->getX(),
+            (*rivalesLanzadores)[i]->getY()
             );
 
         imagenesLanzadores.push_back(imagen);
@@ -143,6 +143,8 @@ MainWindow::MainWindow(QWidget *parent)
         QPen(Qt::black),
         QBrush(Qt::white)
         );
+
+    imagenPelota->setZValue(5);
 
     imagenPelota->setPos(rigby->getX() + 59, rigby->getY() + 7);
 
@@ -177,6 +179,8 @@ MainWindow::MainWindow(QWidget *parent)
 
     this->setFocusPolicy(Qt::StrongFocus); //permitir que la ventana reciba evento del teclado
 
+
+
     temporizador = new QTimer(this);
 
     connect(temporizador, &QTimer::timeout, this, [this](){
@@ -185,7 +189,11 @@ MainWindow::MainWindow(QWidget *parent)
     });
 
     reloj.start();
+
+    qDebug() << "8. Antes de iniciar temporizador";
     temporizador->start(16);
+
+    qDebug() << "9. Temporizador iniciado";
 
 }
 
@@ -213,13 +221,6 @@ void MainWindow::keyPressEvent(QKeyEvent *event) //como solo guardamos el estado
 
     case Qt::Key_D:
         derecha = true;
-        break;
-
-    case Qt::Key_E:
-        pelota->desprender(-100.0 * ultimaDireccionX,
-                           -100.0 * ultimaDireccionY);
-
-        tiempoBloqueoRecuperacion = 0.5;
         break;
 
     default:
@@ -282,11 +283,17 @@ void MainWindow::comprobarRecuperacionPelota(){
 void MainWindow::actualizarJuego(float dt)
 {
 
+    qDebug() << "Entrando a actualizarJuego";
     if (nivelCompletado){
+        qDebug() << "El nivel ya estaba completado";
         return;}
+
+    qDebug() << "1. Antes de actualizar Rigby";
 
         rigby->actualizar(dt);//verificar si rigby tiene efectos temporales
         //qDebug() << "Velocidad rigby: "<<rigby->getVelocidad();
+
+        qDebug() << "2. Rigby actualizado";
 
     //se calcula un vector con la direccion, ej: (0,1) sería hacía abajo por las coordenadas y, (0,-1) sería en -y, o sea, hacía arriba
 
@@ -410,10 +417,8 @@ void MainWindow::actualizarJuego(float dt)
 
     }
 
-
     // Actualizar la lógica del rival
     rivalPerseguidor->actualizar(dt);
-
 
     // Actualizar su representación gráfica
     imagenRival->setPos(
@@ -423,12 +428,11 @@ void MainWindow::actualizarJuego(float dt)
 
     tiempoAnimacionRival += dt; // continuar con la animacion del rival
 
-    // Actualizar proyectiles y comprobar impactos
     // Actualizar proyectiles, animaciones y comprobar impactos
     // Actualizar lanzadores y generar proyectiles
-    for (unsigned int i = 0; i < rivalesLanzadores.size(); i++) {
+    for (unsigned int i = 0; i < rivalesLanzadores->size(); i++) {
 
-        rivalesLanzadores[i]->actualizar(dt);
+        (*rivalesLanzadores)[i]->actualizar(dt);
 
         // Actualizar duración de la animación de disparo
         if (tiemposAnimacionDisparo[i] > 0.0) {
@@ -448,13 +452,13 @@ void MainWindow::actualizarJuego(float dt)
         }
 
         // Comprobar si puede disparar
-        if (rivalesLanzadores[i]->estaListoParaAtacar()) {
+        if ((*rivalesLanzadores)[i]->estaListoParaAtacar()) {
 
-            proyectiles.push_back(
-                rivalesLanzadores[i]->atacar(rigby)
+            proyectiles->push_back(
+                (*rivalesLanzadores)[i]->atacar(rigby)
                 );
 
-            if (proyectiles.back() != nullptr) {
+            if (proyectiles->back() != nullptr) {
 
                 // Cambiar sprite del lanzador
                 int spriteDisparo = (i == 0) ? 1 : 3;
@@ -466,12 +470,14 @@ void MainWindow::actualizarJuego(float dt)
                 tiemposAnimacionDisparo[i] = 0.3;
 
                 // Crear imagen del proyectil
-                QGraphicsPixmapItem* imagen = escena->addPixmap(spritesProyectil[0]);
+                QGraphicsPixmapItem* imagen =
+                    escena->addPixmap(spritesProyectil[0]);
+
                 imagen->setScale(0.4);
 
                 imagen->setPos(
-                    proyectiles.back()->getX(),
-                    proyectiles.back()->getY()
+                    proyectiles->back()->getX(),
+                    proyectiles->back()->getY()
                     );
 
                 imagenesProyectiles.push_back(imagen);
@@ -481,14 +487,14 @@ void MainWindow::actualizarJuego(float dt)
                 tiemposAnimacionProyectiles.push_back(0.0);
             }
             else {
-                proyectiles.pop_back();
+                proyectiles->pop_back();
             }
         }
     }
 
 
     // Comprobar colisiones de Rigby con los lanzadores
-    for (unsigned int i = 0; i < rivalesLanzadores.size(); i++) {
+    for (unsigned int i = 0; i < rivalesLanzadores->size(); i++) {
 
         // Actualizar tiempo de espera entre daños
         if (tiemposContactoLanzadores[i] > 0.0) {
@@ -522,26 +528,24 @@ void MainWindow::actualizarJuego(float dt)
         }
     }
 
-    tiempoAnimacionRival += dt; // continuar con la animacion del rival
-
     // Eliminar proyectiles que ya impactaron o salieron de la cancha
-    for (int i = static_cast<int>(proyectiles.size()) - 1; i >= 0; i--){ //static_cast para hacer la converion de size_t
-        // que devuelve el vector a int para iterar
+    for (int i = static_cast<int>(proyectiles->size()) - 1; i >= 0; i--) {
 
-        proyectiles[i]->actualizar(dt); //actualizar posicion lógica
+        // Actualizar posición lógica
+        (*proyectiles)[i]->actualizar(dt);
 
-        // Actualizar la posición gráfica antes de comprobar colisiones
+        // Actualizar posición gráfica
         imagenesProyectiles[i]->setPos(
-            proyectiles[i]->getX(),
-            proyectiles[i]->getY()
+            (*proyectiles)[i]->getX(),
+            (*proyectiles)[i]->getY()
             );
 
         bool eliminar = false;
 
         // Comprobar impacto contra Rigby
-        if (imagenesProyectiles[i]->collidesWithItem(imagenRigby)){
+        if (imagenesProyectiles[i]->collidesWithItem(imagenRigby)) {
 
-            proyectiles[i]->impactar(rigby);
+            (*proyectiles)[i]->impactar(rigby);
 
             qDebug() << "¡RIGBY RECIBIO UN PROYECTIL!";
             qDebug() << "Vida restante:" << rigby->getVida();
@@ -550,10 +554,10 @@ void MainWindow::actualizarJuego(float dt)
         }
 
         // Eliminar proyectiles que salen de la cancha
-        if (proyectiles[i]->getX() < -20 ||
-            proyectiles[i]->getX() > 780 ||
-            proyectiles[i]->getY() < -20 ||
-            proyectiles[i]->getY() > 590) {
+        if ((*proyectiles)[i]->getX() < -20 ||
+            (*proyectiles)[i]->getX() > 780 ||
+            (*proyectiles)[i]->getY() < -20 ||
+            (*proyectiles)[i]->getY() > 590) {
 
             eliminar = true;
         }
@@ -569,7 +573,10 @@ void MainWindow::actualizarJuego(float dt)
 
                 tiemposAnimacionProyectiles[i] = 0.0;
 
-                imagenesProyectiles[i]->setPixmap(spritesProyectil[framesProyectiles[i]]);
+                imagenesProyectiles[i]->setPixmap(
+                    spritesProyectil[framesProyectiles[i]]
+                    );
+
                 imagenesProyectiles[i]->setScale(0.4);
             }
         }
@@ -580,10 +587,13 @@ void MainWindow::actualizarJuego(float dt)
             escena->removeItem(imagenesProyectiles[i]);
             delete imagenesProyectiles[i];
 
-            proyectiles.erase(proyectiles.begin() + i);
-            imagenesProyectiles.erase(imagenesProyectiles.begin() + i);
+            proyectiles->erase(proyectiles->begin() + i); //eliminar objeto lógico mediante su unique_ptr
+
+            imagenesProyectiles.erase(imagenesProyectiles.begin() + i); //eliminar la representacion gráfica
             framesProyectiles.erase(framesProyectiles.begin() + i);
-            tiemposAnimacionProyectiles.erase(tiemposAnimacionProyectiles.begin() + i);
+            tiemposAnimacionProyectiles.erase(
+                tiemposAnimacionProyectiles.begin() + i
+                );
         }
     }
 
@@ -600,25 +610,31 @@ void MainWindow::actualizarJuego(float dt)
     else
         imagenRigby->setPixmap(spritesRigby[frameActual]);
 
+    comprobarColisionZonaLodosa();
 
-    comprobarColisionZonaLodosa(); //los llamo después de mover a rigby para usar sus coordenadas actuales
     comprobarColisionHueco();
 
     comprobarColisionPotenciador();
 
     //Controlar la reaparición de potenciadores
-    if (potenciadores.empty()) {
+    if (potenciadores->empty()) {
 
         if (tiempoReaparicionPotenciador > 0.0) {
+
             tiempoReaparicionPotenciador -= dt;
         }
         else {
+
+            // Crear un nuevo objeto lógico dentro de NivelConduccion
+            nivelConduccion->generarPotenciadores();
+
+            // Crear su representación gráfica
             generarPotenciadores();
         }
     }
 
-    // Animar el potenciador mientras esté en la cancha (si no está activo
-    if (!potenciadores.empty()) {
+    // Animar el potenciador mientras esté en la cancha
+    if (!potenciadores->empty() && !imagenesPotenciadores.empty()) {
 
         tiempoAnimacionPotenciador += dt;
 
@@ -634,20 +650,53 @@ void MainWindow::actualizarJuego(float dt)
         }
     }
     else {
+
         framePotenciador = 0;
         tiempoAnimacionPotenciador = 0.0;
     }
 
-    if (!nivelCompletado && rigby->getX() >= 684.0 && rigby->getY() >= 206.6 && rigby->getY() <= 318.2 && pelota->getEstado() == EstadoPelota::TRANSPORTADA){
-        nivelCompletado = true;
+    // Comprobar si Rigby acaba de marcar un gol
+    if (nivelConduccion->comprobarVictoria()) {
+
+        // Reiniciar la pelota en el campo
+        rigby->setX(350); //devolver a rigby a su campo
+        rigby->setY(285);
+
+        // Actualizar su posición gráfica
+        imagenRigby->setPos(rigby->getX(), rigby->getY());
+
+        // Reiniciar las teclas presionadas
+        arriba = false;
+        abajo = false;
+        izquierda = false;
+        derecha = false;
+
+        // Reiniciar la dirección de Rigby
+        ultimaDireccionX = 1.0;
+        ultimaDireccionY = 0.0;
+        mirandoIzquierda = false;
+
+        // Colocar la pelota detrás de Rigby
+        pelota->reiniciarEn(50,300);
+
+        // Actualizar inmediatamente su representación gráfica
+        imagenPelota->setPos(
+            pelota->getX(),
+            pelota->getY()
+            );
+
+        // Pausar mientras aparece el mensaje
+        temporizador->stop();
 
         QMessageBox::information(
             this,
             "¡GOOOL!",
-            "¡Rigby ha conseguido llevar la pelota hasta el arco rival!"
+            QString("¡Gol de Colombia!\nGoles marcados: %1")
+                .arg(nivelConduccion->getGoles())
             );
 
-        return;
+        reloj.restart();
+        temporizador->start(16);
     }
 
     // Actualizar posición gráfica de Rigby
@@ -697,6 +746,7 @@ void MainWindow::actualizarJuego(float dt)
 
 void MainWindow::comprobarColisionZonaLodosa()
 {
+
     for (size_t i = 0; i < imagenesZonasLodosas.size(); i++) {
 
         if (imagenRigby->collidesWithItem(imagenesZonasLodosas[i])) {
@@ -704,14 +754,14 @@ void MainWindow::comprobarColisionZonaLodosa()
             // Aplicar lentitud mientras permanezca dentro
             (*zonasLodosas)[i]->afectar(rigby);
 
-            if (!dentroZonasLodosas[i]) {
-                dentroZonasLodosas[i] = true;
+            if (!(*dentroZonasLodosas)[i]) {
+                (*dentroZonasLodosas)[i] = true;
             }
         }
         else {
 
-            if (dentroZonasLodosas[i]) {
-                dentroZonasLodosas[i] = false;
+            if ((*dentroZonasLodosas)[i]) {
+                (*dentroZonasLodosas)[i] = false;
             }
         }
     }
@@ -726,9 +776,9 @@ void MainWindow::comprobarColisionHueco()
         if (imagenRigby->collidesWithItem(imagenesHuecos[i])) {
 
             // Solo aplicar el efecto al entrar por primera vez
-            if (!dentroHuecos[i]) {
+            if (!(*dentroHuecos)[i]) {
 
-                dentroHuecos[i] = true;
+                (*dentroHuecos)[i] = true;
 
                 (*huecos)[i]->afectar(rigby);
 
@@ -747,8 +797,8 @@ void MainWindow::comprobarColisionHueco()
         else {
 
             // Detectar cuando Rigby sale del hueco
-            if (dentroHuecos[i]) {
-                dentroHuecos[i] = false;
+            if ((*dentroHuecos)[i]) {
+                (*dentroHuecos)[i] = false;
             }
         }
     }
@@ -757,204 +807,82 @@ void MainWindow::comprobarColisionHueco()
 
 
 
+
 void MainWindow::generarObstaculos()
 {
-    // Generador de números aleatorios
-    random_device rd;
-    mt19937 generador(rd());
-
-    // Límites donde pueden aparecer los obstáculos
-    uniform_int_distribution<int> posicionX(200, 560);
-    uniform_int_distribution<int> posicionY(60, 440);
-
-    // Rectángulo de Rigby
-    QRectF rectRigby(
-        rigby->getX(),
-        rigby->getY(),
-        59,
-        29
-        );
-
-    // Reservar un espacio alrededor de Rigby
-    rectRigby.adjust(-100, -100, 100, 100);
-
-    // Guardar las posiciones ya ocupadas
-    vector<QRectF> posicionesOcupadas;
-
-    // Evitar que los obstáculos aparezcan cerca del arco
-    QRectF zonaArco(620, 0, 180, 600);
-
-    // Función auxiliar para verificar si una posición es válida
-    auto posicionValida = [&](const QRectF& candidato)
-    {
-        if (candidato.intersects(rectRigby))
-            return false;
-
-        if (candidato.intersects(zonaArco))
-            return false;
-
-        for (const QRectF& ocupada : posicionesOcupadas) {
-            if (candidato.intersects(ocupada))
-                return false;
-        }
-
-        return true;
-    };
-
+    // Crear las imágenes de las zonas lodosas
     QPixmap barroEscalado = spriteBarro.scaled(
         100, 70,
         Qt::IgnoreAspectRatio,
         Qt::SmoothTransformation
         );
 
-    // Generar 4 zonas lodosas
-    for (int i = 0; i < 4; i++) {
+    for (unsigned int i = 0; i < zonasLodosas->size(); i++) {
 
-        bool generado = false;
+        QGraphicsPixmapItem* imagen = escena->addPixmap(barroEscalado);
 
-        for (int intento = 0; intento < 500 && !generado; intento++) {
+        imagen->setPos(
+            (*zonasLodosas)[i]->getX(), //posicion de cada objeto lógico y colorcar su imagen
+            (*zonasLodosas)[i]->getY()
+            );
 
-            float x = posicionX(generador);
-            float y = posicionY(generador);
+        imagen->setShapeMode(QGraphicsPixmapItem::MaskShape);
 
-            QRectF rectangulo(x, y, 100, 70);
-
-            // Margen para evitar que queden demasiado cerca
-            QRectF areaSeparacion = rectangulo.adjusted(-12, -12, 12, 12);
-
-            if (!posicionValida(areaSeparacion))
-                continue;
-
-            QGraphicsPixmapItem* imagen = escena->addPixmap(barroEscalado);
-
-            imagen->setPos(x, y);
-
-            imagen->setShapeMode(QGraphicsPixmapItem::MaskShape);
-
-            imagenesZonasLodosas.push_back(imagen);
-
-            posicionesOcupadas.push_back(areaSeparacion);
-
-            generado = true;
-        }
-
-        if (!generado)
-            qWarning() << "No se pudo generar una zona lodosa.";
+        imagenesZonasLodosas.push_back(imagen);
     }
 
+    // Crear las imágenes de los huecos
     QPixmap huecoEscalado = spriteHueco.scaled(
         65, 50,
         Qt::IgnoreAspectRatio,
         Qt::SmoothTransformation
         );
 
-    // Generar 4 huecos
-    for (int i = 0; i < 4; i++) {
+    for (unsigned int i = 0; i < huecos->size(); i++) {
 
-        bool generado = false;
+        QGraphicsPixmapItem* imagen = escena->addPixmap(huecoEscalado);
 
-        for (int intento = 0; intento < 500 && !generado; intento++) {
+        imagen->setPos(
+            (*huecos)[i]->getX(),
+            (*huecos)[i]->getY()
+            );
 
-            float x = posicionX(generador);
-            float y = posicionY(generador);
+        imagen->setShapeMode(QGraphicsPixmapItem::MaskShape);
 
-            QRectF rectangulo(x, y, 65, 50);
-
-            QRectF areaSeparacion = rectangulo.adjusted(-12, -12, 12, 12);
-
-            if (!posicionValida(areaSeparacion))
-                continue;
-
-            QGraphicsPixmapItem* imagen = escena->addPixmap(huecoEscalado);
-
-            imagen->setPos(x, y);
-
-            imagen->setShapeMode(QGraphicsPixmapItem::MaskShape);
-
-            imagenesHuecos.push_back(imagen);
-
-            posicionesOcupadas.push_back(areaSeparacion);
-
-            generado = true;
-        }
-
-        if (!generado)
-            qWarning() << "No se pudo generar un hueco.";
+        imagenesHuecos.push_back(imagen);
     }
 }
 
 
+
 void MainWindow::generarPotenciadores()
 {
-    // Evitar generar otro si ya existe uno activo
-    if (!potenciadores.empty())
+    // Comprobar que exista un potenciador lógico
+    if (potenciadores->empty())
         return;
 
-    float x;
-    float y;
-
-    bool posicionValida = false;
-    int intentos = 0;
-
-    while (!posicionValida && intentos < 500) {
-
-        int minimoX = 40;
-        int maximoX = 740;
-
-        int minimoY = 40;
-        int maximoY = 540;
-
-        x = QRandomGenerator::global()->bounded(minimoX, maximoX + 1);
-        y = QRandomGenerator::global()->bounded(minimoY, maximoY + 1);
-
-        QRectF rectPotenciador(x, y, 32, 32);
-
-        posicionValida = true;
-
-        // Evitar que aparezca encima de Rigby al comenzar
-        QRectF rectRigby(rigby->getX(), rigby->getY(), 59, 29);
-
-        if (rectPotenciador.intersects(rectRigby))
-            posicionValida = false;
-
-        // Evitar que aparezca encima de los huecos
-        for (unsigned int i = 0; i < huecos->size(); i++) {
-
-            QRectF rectHueco(
-                (*huecos)[i]->getX(),
-                (*huecos)[i]->getY(),
-                (*huecos)[i]->getAncho(),
-                (*huecos)[i]->getAlto()
-                );
-
-            if (rectPotenciador.intersects(rectHueco))
-                posicionValida = false;
-        }
-
-        intentos++;
-    }
-
-    if (!posicionValida)
+    // Evitar crear dos imágenes del mismo potenciador
+    if (!imagenesPotenciadores.empty())
         return;
 
-    // Crear el objeto lógico y transferir su propiedad a MainWindow
-    potenciadores.push_back(
-        unique_ptr<Potenciador>(
-            new Potenciador(x, y, 32, 32, 1.5, 5.0)
-            )
-        );
+    // Obtener el potenciador que ya creó NivelConduccion
+    float x = (*potenciadores)[0]->getX();
+    float y = (*potenciadores)[0]->getY();
 
     // Crear su representación gráfica
     QGraphicsPixmapItem* imagen = escena->addPixmap(spritesPotenciador[0]);
 
     imagen->setPos(x, y);
+    imagen->setZValue(3);
 
     imagenesPotenciadores.push_back(imagen);
 }
 
+
+
 void MainWindow::comprobarColisionPotenciador()
 {
-    if (potenciadores.empty())
+    if (potenciadores->empty())
         return;
 
     QRectF rectRigby(
@@ -965,22 +893,25 @@ void MainWindow::comprobarColisionPotenciador()
         );
 
     QRectF rectPotenciador(
-        potenciadores[0]->getX(),
-        potenciadores[0]->getY(),
-        potenciadores[0]->getAncho(),
-        potenciadores[0]->getAlto()
+        (*potenciadores)[0]->getX(),
+        (*potenciadores)[0]->getY(),
+        (*potenciadores)[0]->getAncho(),
+        (*potenciadores)[0]->getAlto()
         );
 
     if (rectRigby.intersects(rectPotenciador)) {
 
-        if (potenciadores[0]->recoger(rigby)) {
+        if ((*potenciadores)[0]->recoger(rigby)) {
 
             // Retirar la imagen de la escena
             escena->removeItem(imagenesPotenciadores[0]);
             delete imagenesPotenciadores[0];
 
-            // Eliminar el objeto lógico y su imagen de los vectores
-            potenciadores.erase(potenciadores.begin());
+            // Eliminar el objeto lógico del vector del nivel
+            potenciadores->erase(potenciadores->begin()); //eliminar primer elemento del vector al que apunta potenciadores, como sus elementos son
+            // unique_ptr al eliminarlo también se destruye el objeto lógico
+
+            // Eliminar la imagen de su vector
             imagenesPotenciadores.erase(imagenesPotenciadores.begin());
 
             // Iniciar el tiempo de espera para generar otro

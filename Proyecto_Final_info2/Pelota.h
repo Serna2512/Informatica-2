@@ -39,6 +39,7 @@ public:
     //siendo transportada
 
     void desprender(float velocidadX, float velocidadY);
+    void reiniciarEn(float x, float y);
 
     //Getters
     float getX() const;

@@ -10,12 +10,13 @@
 #include "Hueco.h"
 #include "Potenciador.h"
 #include <random>
-#include <array>
 
 NivelConduccion::NivelConduccion()
     : dificultad(Dificultad::FACIL),
     tiempoRestante(0.0)
 {
+
+    qDebug() << "Inicio constructor NivelConduccion";
     // Crear a Rigby
     rigby = unique_ptr<Rigby>(
         new Rigby(100, 300, 100, 120)
@@ -55,6 +56,8 @@ NivelConduccion::NivelConduccion()
     // Generar obstáculos y potenciadores
     generarObstaculos();
     generarPotenciadores();
+
+     qDebug() << "Fin constructor NivelConduccion";
 }
 
 
@@ -273,3 +276,98 @@ void NivelConduccion::generarPotenciadores()
             )
         );
 }
+
+bool NivelConduccion::comprobarVictoria()
+{
+    bool dentroArco =
+        rigby->getX() >= 684.0 &&
+        rigby->getY() >= 206.6 &&
+        rigby->getY() <= 318.2;
+
+    // Si Rigby sale del arco, se permite marcar otro gol.
+    if (!dentroArco) {
+        golDisponible = true;
+        return false;
+    }
+
+    // Solo cuenta el gol si lleva la pelota.
+    if (golDisponible &&
+        pelota->getEstado() == EstadoPelota::TRANSPORTADA) {
+
+        goles++;
+        golDisponible = false;
+
+        return true;
+    }
+
+    return false;
+}
+
+
+//getters
+
+Rigby* NivelConduccion::getRigby() const
+{
+    return rigby.get();
+}
+
+Pelota* NivelConduccion::getPelota() const
+{
+    return pelota.get();
+}
+
+RivalPerseguidor* NivelConduccion::getRivalPerseguidor() const
+{
+    return rivalPerseguidor.get();
+}
+
+const vector<unique_ptr<RivalLanzador>>& NivelConduccion::getRivalesLanzadores() const
+{
+    return rivalesLanzadores;
+}
+
+vector<unique_ptr<Proyectil>>& NivelConduccion::getProyectiles()
+{
+    return proyectiles;
+}
+
+const vector<unique_ptr<ZonaLodosa>>& NivelConduccion::getZonasLodosas() const
+{
+    return zonasLodosas;
+}
+
+const vector<unique_ptr<Hueco>>& NivelConduccion::getHuecos() const
+{
+    return huecos;
+}
+
+vector<unique_ptr<Potenciador>>& NivelConduccion::getPotenciadores()
+{
+    return potenciadores;
+}
+
+Dificultad NivelConduccion::getDificultad() const
+{
+    return dificultad;
+}
+
+float NivelConduccion::getTiempoRestante() const
+{
+    return tiempoRestante;
+}
+
+vector<bool>& NivelConduccion::getDentroZonasLodosas()
+{
+    return dentroZonasLodosas;
+}
+
+vector<bool>& NivelConduccion::getDentroHuecos()
+{
+    return dentroHuecos;
+}
+
+unsigned short int NivelConduccion::getGoles() const
+{
+    return goles;
+}
+

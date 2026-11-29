@@ -51,6 +51,9 @@ private:
     Dificultad dificultad;
     float tiempoRestante;
 
+    unsigned short int goles = 0;
+    bool golDisponible = true;
+
 public:
     NivelConduccion();
     ~NivelConduccion() override;
@@ -67,13 +70,16 @@ public:
     RivalPerseguidor* getRivalPerseguidor() const;
 
     const vector<unique_ptr<RivalLanzador>>& getRivalesLanzadores() const;
-    const vector<unique_ptr<Proyectil>>& getProyectiles() const;
+    vector<unique_ptr<Proyectil>>& getProyectiles();
     const vector<unique_ptr<ZonaLodosa>>& getZonasLodosas() const;
     const vector<unique_ptr<Hueco>>& getHuecos() const;
-    const vector<unique_ptr<Potenciador>>& getPotenciadores() const;
+    vector<bool>& getDentroZonasLodosas();
+    vector<bool>& getDentroHuecos();
+    vector<unique_ptr<Potenciador>>& getPotenciadores();
 
     Dificultad getDificultad() const;
     float getTiempoRestante() const;
+    unsigned short int getGoles() const;
 
     // Setters
     void setDificultad(Dificultad dificultad);
