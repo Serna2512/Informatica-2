@@ -14,6 +14,11 @@
 #include <QRandomGenerator>
 #include "NivelConduccion.h"
 
+#include <QPushButton>
+#include <QGraphicsProxyWidget>
+#include <QGraphicsTextItem>
+#include <QFont>
+
 
 
 MainWindow::MainWindow(QWidget *parent)
@@ -246,8 +251,6 @@ MainWindow::MainWindow(QWidget *parent)
 
     this->setFocusPolicy(Qt::StrongFocus); //permitir que la ventana reciba evento del teclado
 
-
-
     temporizador = new QTimer(this);
 
     connect(temporizador, &QTimer::timeout, this, [this](){
@@ -257,7 +260,7 @@ MainWindow::MainWindow(QWidget *parent)
 
     reloj.start();
 
-    temporizador->start(16);
+    mostrarMenu();
 }
 
 MainWindow::~MainWindow()
@@ -265,9 +268,28 @@ MainWindow::~MainWindow()
     delete ui;
 }
 
-void MainWindow::keyPressEvent(QKeyEvent *event) //como solo guardamos el estado que se presionó podemos detectar varias teclas simultaneamente
-//y movernos en diagonal
+void MainWindow::keyPressEvent(QKeyEvent *event)
 {
+    // Si estamos en la pantalla de inicio
+    if (ui->graphicsView->scene() == escenaMenu)
+    {
+        if (event->key() == Qt::Key_Return ||
+            event->key() == Qt::Key_Enter)
+        {
+            iniciarPartido();
+            return;
+        }
+
+        if (event->key() == Qt::Key_Escape)
+        {
+            close();
+            return;
+        }
+
+        return;
+    }
+
+    // Si estamos jugando, controlar a Rigby
     switch (event->key())
     {
     case Qt::Key_W:
@@ -633,8 +655,6 @@ void MainWindow::actualizarJuego(float dt)
 
                 tiemposContactoLanzadores[i] = 1.0;
 
-                qDebug() << "¡RIGBY CHOCO CON UN LANZADOR!";
-                qDebug() << "Vida restante:" << rigby->getVida();
             }
         }
     }
@@ -1043,8 +1063,69 @@ void MainWindow::comprobarColisionPotenciador()
 
             // Iniciar el tiempo de espera para generar otro
             tiempoReaparicionPotenciador = intervaloReaparicionPotenciador;
-
-            qDebug() << "¡RIGBY RECOGIO UN POTENCIADOR!";
         }
     }
+}
+
+
+
+
+void MainWindow::mostrarMenu()
+{
+    escenaMenu = new QGraphicsScene(this);
+    escenaMenu->setSceneRect(0, 0, 800, 600);
+
+    // Fondo
+    QPixmap fondo("imagenes_PF_info2/foto_fondo_menu.png");
+
+    if (!fondo.isNull()) {
+        QGraphicsPixmapItem* imagenFondo = escenaMenu->addPixmap(
+            fondo.scaled(800, 600, Qt::IgnoreAspectRatio,
+                         Qt::SmoothTransformation)
+            );
+
+        imagenFondo->setZValue(-1);
+    } else {
+        escenaMenu->setBackgroundBrush(QColor(25, 65, 45));
+    }
+
+    // Título
+    QGraphicsTextItem* titulo = escenaMenu->addText(
+        "¡COLOMBIA CAMPEÓN!"
+        );
+
+    titulo->setDefaultTextColor(Qt::yellow);
+    titulo->setFont(QFont("Arial", 30, QFont::Bold));
+    titulo->setPos(190, 100);
+
+    // Opción iniciar
+    QGraphicsTextItem* iniciar = escenaMenu->addText(
+        "PRESIONA ENTER PARA INICIAR"
+        );
+
+    iniciar->setDefaultTextColor(Qt::white);
+    iniciar->setFont(QFont("Arial", 20, QFont::Bold));
+    iniciar->setPos(210, 300);
+
+    // Opción salir
+    QGraphicsTextItem* salir = escenaMenu->addText(
+        "PRESIONA ESC PARA SALIR"
+        );
+
+    salir->setDefaultTextColor(Qt::white);
+    salir->setFont(QFont("Arial", 20, QFont::Bold));
+    salir->setPos(230, 365);
+
+    ui->graphicsView->setScene(escenaMenu);
+    ui->graphicsView->setFocus();
+}
+
+
+
+void MainWindow::iniciarPartido()
+{
+    ui->graphicsView->setScene(escena);
+
+    reloj.restart();
+    temporizador->start(16);
 }

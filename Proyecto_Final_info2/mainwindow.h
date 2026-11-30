@@ -44,8 +44,12 @@ class MainWindow : public QMainWindow
 public:
     explicit MainWindow(QWidget *parent = nullptr);
     ~MainWindow() override;
+    void mostrarMenu();
+    void iniciarPartido();
 
 private:
+
+    QGraphicsScene* escenaMenu;
 
     QGraphicsRectItem* banderaAmarilla;
     QGraphicsRectItem* banderaAzul;

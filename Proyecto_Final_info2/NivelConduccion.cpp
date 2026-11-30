@@ -1,5 +1,4 @@
 #include "NivelConduccion.h"
-#include <QDebug>
 
 #include "Rigby.h"
 #include "Pelota.h"
@@ -179,8 +178,6 @@ void NivelConduccion::generarObstaculos()
             generado = true;
         }
 
-        if (!generado)
-            qWarning() << "No se pudo generar una zona lodosa.";
     }
 
     // Generar 4 huecos
@@ -213,9 +210,6 @@ void NivelConduccion::generarObstaculos()
 
             generado = true;
         }
-
-        if (!generado)
-            qWarning() << "No se pudo generar un hueco.";
     }
 
     // Inicializar los estados de colisión
